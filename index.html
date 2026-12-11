@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>0l3d's Page</title>
+<link rel="icon" type="image/x-icon" href="./pages/favicon.png">
+<link rel="stylesheet" href="./style.css">
+</head>
+
+<body>
+
+<div class="wrapper">
+
+<div class="sidebar">
+
+    <div class="section">INDEX</div>
+
+    <a href="#" onclick="load()">home</a>
+    <a href="#" onclick="load('./pages/images.html');return false;">image board</a>
+    <a href="#" onclick="load('./pages/wiki.html');return false;">wiki</a>
+	<a href="#" onclick="load('./pages/projects.html');return false;">projects</a>
+
+    <div class="section">BOOKMARKS</div>
+	 <a href="https://github.com/0l3d">0l3d github</a>
+    <a href="https://en.wikipedia.org/wiki/Operating_system">operating systems</a>
+    <a href="https://en.wikipedia.org/wiki/Computer_architecture">computer architecture</a>
+    <a href="https://en.wikipedia.org/wiki/Assembly_language">assembly language</a>
+	<a href="https://learn.microsoft.com/en-us/">microsoft learn</a>
+
+    <a href="https://en.wikipedia.org/wiki/Commodore_64">commodore 64</a>
+    <a href="https://en.wikipedia.org/wiki/Amiga">amiga systems</a>
+    <a href="https://en.wikipedia.org/wiki/ZX_Spectrum">zx spectrum</a>
+    <a href="https://en.wikipedia.org/wiki/MS-DOS">ms-dos</a>
+    <a href="https://en.wikipedia.org/wiki/BIOS">bios systems</a>
+
+	<a href="https://github.com/0l3d/easy">easy 64</a>
+	<a href="https://github.com/0l3d/sl">sl - scripting language</a>
+    <a href="https://en.wikipedia.org/wiki/Microprocessor">microprocessors</a>
+    <a href="https://en.wikipedia.org/wiki/Intel_8086">intel 8086</a>
+    <a href="https://en.wikipedia.org/wiki/ARM_architecture">arm architecture</a>
+    <a href="https://en.wikipedia.org/wiki/Computer_memory">memory systems</a>
+	
+	<a href="https://en.wikipedia.org/wiki/B%C3%A9zier_curve">bezier curve</a>
+
+
+    <a href="https://en.wikipedia.org/wiki/Skateboarding">skateboarding</a>
+    <a href="https://en.wikipedia.org/wiki/Punk_subculture">punk culture</a>
+    <a href="https://en.wikipedia.org/wiki/Street_culture">street culture</a>
+	<a href="https://oldschool.runescape.com/">old school runescape</a>
+	<a href="https://www.doshaven.eu/">dos heaven</a>
+	
+
+</div>
+
+<div class="main">
+
+    <div class="stream">
+		<h1 class="line">
+			Welcome!
+		</h1>
+		
+		<span class="line"> 
+			Welcome to my page!
+			<p>This page is my website's startpage. </p>
+		</span>
+	
+		<h3 class="line">
+			NOTICE WALL
+		</h3>
+		<div style="background:url('./assets/images/wall.png') center/cover no-repeat; width:50%; height:300px;">
+			<a href="https://github.com/0l3d/sl" style="color: white;"> SL is simple scripting-language in C. </a>
+			<p></p>
+			<a href="https://github.com/0l3d/MSSNAKE" style="color: white;"> MS-DOS Snake game written in QuickBasic. </a>
+			<p></p>
+			<a href="https://github.com/0l3d/csixtyfour" style="color: white;"> WIP Comodore64 emulator. </a>
+			<p></p>
+			<a href="https://github.com/0l3d/easy" style="color: white;"> Easy CPU Architecture project from scratch.</a>
+			<span class="line neon" style="background-color:black;"> 
+				Notes: Easy64 is my own cpu architecture. Unfortunely, theres no real hardware, i just trying my software with emulator on it.
+			</span>
+			<a href="https://github.com/0l3d/ffetch" style="color: white;"> Easy way to understand "how linux works?" project (system-fetch).</a>
+			<p> </p>
+		</div>
+		
+		<div style="background:url('./assets/images/xp.png') center/cover no-repeat; width:30%; height:500px;">
+			<span class="line neon"> 
+				My Hardware
+			</span>
+			
+			<span class="line" style="color:black;"> 
+				My Current Hardware:
+				<p> Intel I5 12450HX </p>
+				<p> Intel UHD Graphics </p>
+				<p>Intel Arc A530M </p>
+				<p> 16 GB DDR5 Ram </p>
+				<p> 512 GB NVMe SSD </p>
+			</span>
+			<div style="background:url('./assets/images/backgroundxp.png') center/cover no-repeat; width:100%; height:250px;"> </div>
+		</div>
+
+		<h3 class="line neon"> 
+			This components is used on the website:
+		</h3>
+        <span class="line">------------------------------------------------------------</span>
+        <span class="line glitch">Glitch Text</span>
+        <span class="line">Normal Text</span>
+        <span class="line">------------------------------------------------------------</span>
+        <div class="button3d">BUTTON EXAMPLE</div>
+        <span class="line">------------------------------------------------------------</span>
+        <span class="line neon">“Neon Text”</span>
+
+    </div>
+
+</div>
+
+</div>
+
+<script>
+const c=document.querySelector(".main"),
+      h=c.innerHTML;
+
+async function load(p){
+    if(!p){ c.innerHTML=h; return; }
+    c.innerHTML=await (await fetch(p)).text();
+    c.querySelectorAll("script").forEach(function(old){
+        var s=document.createElement("script");
+        for (var a of old.attributes) s.setAttribute(a.name, a.value);
+        s.textContent=old.textContent;
+        s.async=false;
+        old.replaceWith(s);
+    });
+}
+</script>
+</body>
+</html>
