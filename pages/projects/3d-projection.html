@@ -1,0 +1,230 @@
+<img src="./assets/projects-imgs/3d-projection.png" alt="3D projection rotating cube example image">
+
+<p class="line">
+  The working (live) version of this example is at the bottom of the page.
+</p>
+<p> </p>
+<p class="line">
+what it is:
+</p>
+
+<p class="line">
+a small 3D projection project. there is no 3D library here, only p5.js to draw 2D points and lines. we take the 8 corners of a cube, rotate them around the Y axis, push them away from the camera, divide by z to get perspective, and then map the result to canvas pixels
+</p>
+<p> </p>
+<p class="line">
+how it works:
+</p>
+
+<p class="line">
+every frame each vertex goes through the same pipeline: rotatexz -> transz -> p3d -> calc -> draw
+</p>
+
+<p class="line">
+1) rotation (rotatexz). we rotate around the Y axis, so y stays the same and only x and z change. this is the normal 2D rotation formula, but applied to the x-z plane:
+</p>
+<p class="line">
+x' = x * cos(angle) - z * sin(angle)
+</p>
+<p class="line">
+z' = x * sin(angle) + z * cos(angle)
+</p>
+
+<p class="line">
+2) translation (transz). the cube is centered on (0, 0, 0), which is exactly where the camera is. so we move everything forward by dz = 1, now z is between 0.75 and 1.25 and the cube is in front of the camera
+</p>
+
+<p class="line">
+3) projection (p3d). this is the actual 3D trick:
+</p>
+<p class="line">
+x_screen = x / z
+</p>
+<p class="line">
+y_screen = y / z
+</p>
+<p class="line">
+the bigger z is (the farther the point), the more x and y shrink toward the center. that is why the far face of the cube looks smaller than the near face
+</p>
+
+<p class="line">
+4) screen mapping (calc). after the divide, x and y are in the range -1 to 1 with (0, 0) in the middle and y going up. canvas coordinates start at the top left and y goes down, so:
+</p>
+<p class="line">
+px = (x + 1) / 2 * WIDTH
+</p>
+<p class="line">
+py = (1 - y) / 2 * HEIGHT
+</p>
+
+<p class="line">
+5) drawing. vertexes holds the 8 corners and faces holds the edges as index lists: two squares (front [0,1,2,3] and back [4,5,6,7]) and 4 connecting edges ([0,4], [1,5], [2,6], [3,7]). for each pair of neighbouring indexes we transform both points and draw a line between them
+</p>
+
+<p class="line">
+angle goes up by PI * dt every frame (dt = 1/60), so the cube turns PI radians per second, one full turn every 2 seconds
+</p>
+<p> </p>
+<p class="line">
+technical notes:
+</p>
+
+<p class="line">
+- order matters. we rotate first and translate after. if we translated first, the cube would orbit around the camera instead of spinning in place
+</p>
+
+<p class="line">
+- z must stay greater than 0. dividing by 0 breaks everything and a negative z flips the image upside down (points behind the camera). that is why dz is bigger than the cube's half size (0.25)
+</p>
+
+<p class="line">
+- this is a pinhole camera with focal length 1, which is a 90 degree field of view. a bigger focal length would be x * f / z. a bigger dz makes the cube smaller and the perspective weaker
+</p>
+
+<p class="line">
+- the y flip in calc is needed because math y goes up and canvas y goes down. without it the cube would be upside down
+</p>
+
+<p class="line">
+- it is a wireframe, so there is no hidden surface removal (no back-face culling, no z-buffer). for filled faces you would need to sort them by depth or cull them
+</p>
+
+<p class="line">
+- the rotation is written with plain formulas, but it is the same as multiplying by a rotation matrix. rotating around other axes works the same way, you just pick which two coordinates mix
+</p>
+
+<p class="line">
+- the 2-index edges in faces are drawn twice (a to b and b to a, because of the % length). it is harmless but you could skip it
+</p>
+<p> </p>
+<p class="line">
+Code:
+</p>
+<pre><code>
+
+var HEIGHT = 400;
+var WIDTH = 400;
+const FPS = 60;
+var dz = 1;
+
+function setup() {
+  createCanvas(WIDTH, HEIGHT);
+}
+
+function calc({x, y}) {
+  return {
+    x: (x + 1) / 2 * WIDTH,
+    y: (1 - y) / 2 * HEIGHT
+  }
+}
+
+function p3d({x, y, z}) {
+  return {
+    x: x/z,
+    y: y/z
+  }
+}
+
+function rotatexz({x, y, z}, angle) {
+  var cosan = Math.cos(angle);
+  var sinan = Math.sin(angle);
+  return {
+    x: x * cosan - z * sinan,
+    y,
+    z: x * sinan + z * cosan
+  }
+}
+
+function transz({x, y, z}, dz) {
+  return {
+    x,
+    y,
+    z: z + dz
+  };
+}
+
+var vertexes = [
+  {x: 0.25,  y: 0.25,   z: 0.25   },
+  {x: -0.25, y: 0.25,   z: 0.25   },
+  {x: -0.25,  y: -0.25,  z: 0.25   },
+  {x: 0.25, y: -0.25,  z: 0.25   },
+
+  {x: 0.25,  y: 0.25,   z: -0.25  },
+  {x: -0.25, y: 0.25,   z: -0.25  },
+  {x: -0.25,  y: -0.25,  z: -0.25  },
+  {x: 0.25, y: -0.25,  z: -0.25  }
+];
+
+var faces = [
+  [0, 1, 2, 3],
+  [4, 5, 6, 7],
+  [0, 4],
+  [1, 5],
+  [2, 6],
+  [3, 7]
+];
+
+function pointxy({x, y}) {
+  point(x, y)
+}
+
+function linexy(a, b) {
+  line(a.x, a.y, b.x, b.y);
+}
+
+var angle = 0
+
+function draw() {
+  const dt = 1/FPS;
+  angle += Math.PI*dt;
+  background(220);
+  strokeWeight(8);
+  stroke('blue');
+  for (const vx of vertexes) {
+    pointxy(calc(p3d(transz(rotatexz(vx, angle), dz))))
+  }
+  for (const f of faces) {
+    for (let i = 0; i &lt; f.length; i++) {
+      const a = vertexes[f[i]];
+      const b = vertexes[f[(i + 1)%f.length]];
+      linexy(
+         calc(p3d(transz(rotatexz(a, angle), dz))),
+         calc(p3d(transz(rotatexz(b, angle), dz)))
+      )
+    }
+  }
+}
+
+</code></pre>
+
+<p class="line">
+  Working example:
+</p>
+<div id="3dprojection-canvas">
+  <noscript>
+    <p>This animation requires JavaScript. It is disabled in your browser, so the live demo can't be shown.</p>
+  </noscript>
+</div>
+ <style>
+#projection-canvas {
+    display: flex;
+    justify-content: left;
+    margin: 30px auto;
+}
+
+#projection-canvas canvas {
+    border: 1px solid #333;
+    border-radius: 8px;
+}
+</style>
+<script>
+  function loadScript(src, cb) {
+    var s = document.createElement("script");
+    s.src = src;
+    s.onload = cb;
+    document.body.appendChild(s);
+  }
+  loadScript("./assets/projects-js/3d-projection.js", function () {
+    loadScript("https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.11.3/p5.min.js");
+  });
+</script>
