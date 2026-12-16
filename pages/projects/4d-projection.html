@@ -1,0 +1,285 @@
+<img src="./assets/projects-imgs/4d-projection.png" alt="4D projection rotating tesseract example image">
+
+<p class="line">
+  The working (live) version of this example is at the bottom of the page.
+</p>
+<p> </p>
+<p class="line">
+what it is:
+</p>
+
+<p class="line">
+the 4D version of the 3D projection project. again there is no 3D library, only p5.js to draw 2D points and lines. we take the 16 corners of a tesseract (a 4D cube), rotate them in the x-w plane, push them away from the camera along w and then along z, divide twice to get perspective (4D to 3D, then 3D to 2D), and map the result to canvas pixels
+</p>
+<p> </p>
+<p class="line">
+how it works:
+</p>
+
+<p class="line">
+every frame each vertex goes through the same pipeline: rotatexw -> transw -> p4d -> transz -> p3d -> calc -> draw
+</p>
+
+<p class="line">
+1) rotation (rotatexw). in 3D we rotated in the x-z plane and y stayed the same. in 4D a rotation also mixes two coordinates, and the other two stay the same. here we rotate in the x-w plane, so y and z stay the same and only x and w change. it is the same 2D rotation formula:
+</p>
+<p class="line">
+x' = x * cos(angle) - w * sin(angle)
+</p>
+<p class="line">
+w' = x * sin(angle) + w * cos(angle)
+</p>
+
+<p class="line">
+2) 4D translation (transw). the tesseract is centered on (0, 0, 0, 0), which is exactly where the 4D camera is. so we move everything away along w by dw = 1.5. after the rotation w is between -0.35 and 0.35, so now w' is between 1.15 and 1.85 and always positive
+</p>
+
+<p class="line">
+3) 4D projection (p4d). this is the same perspective trick as p3d, one dimension up. we look at the tesseract from the w axis and divide by w to get a 3D shape:
+</p>
+<p class="line">
+x3 = x / w
+</p>
+<p class="line">
+y3 = y / w
+</p>
+<p class="line">
+z3 = z / w
+</p>
+<p class="line">
+the bigger w is, the more the point shrinks toward the center. the cube at w = -0.25 is farther from the 4D camera than the cube at w = +0.25 (after dw), so it comes out as the smaller cube inside the bigger one
+</p>
+
+<p class="line">
+4) 3D translation (transz). the result of p4d is a normal 3D shape centered on the origin, so just like in the 3D project we move it forward by dz = 1. z is now between about 0.78 and 1.22
+</p>
+
+<p class="line">
+5) 3D projection (p3d). exactly the same as the 3D project:
+</p>
+<p class="line">
+x_screen = x / z
+</p>
+<p class="line">
+y_screen = y / z
+</p>
+
+<p class="line">
+6) screen mapping (calc). after the divide, x and y are in the range -1 to 1 with (0, 0) in the middle and y going up. canvas coordinates start at the top left and y goes down, so:
+</p>
+<p class="line">
+px = (x + 1) / 2 * WIDTH
+</p>
+<p class="line">
+py = (1 - y) / 2 * HEIGHT
+</p>
+
+<p class="line">
+7) drawing. vertexes holds the 16 corners: 8 with w = +0.25 and 8 with w = -0.25. edges holds 32 index pairs: 12 for the first cube, 12 for the second cube and 8 that connect a corner of the first cube to the same corner of the second one ([0,8], [1,9], ... [7,15]). every frame we project all 16 vertices once, then draw a line for each edge
+</p>
+
+<p class="line">
+angle goes up by PI * dt every frame (dt = 1/60), so the rotation does one full turn every 2 seconds
+</p>
+<p> </p>
+<p class="line">
+technical notes:
+</p>
+
+<p class="line">
+- w must stay greater than 0. this was the first bug in my version. without transw, w goes between -0.35 and 0.35 after the rotation, so x / w divides by something close to 0 (the points fly away) and then by a negative number (the points flip). dw has to be bigger than the biggest negative w, which is about 0.35
+</p>
+
+<p class="line">
+- same for z after p4d: z / w is at most 0.25 / (dw - 0.35) = about 0.22, so dz = 1 is safe
+</p>
+
+<p class="line">
+- order matters. we rotate first and translate after. we also translate w before p4d and z after p4d, because each translation has to come before the divide that uses that coordinate
+</p>
+
+<p class="line">
+- a smaller dw makes the 4D perspective stronger (the inner cube gets much smaller than the outer one). a bigger dw makes the two cubes closer in size, and in the limit it looks like a flat 2D copy of a cube moving sideways
+</p>
+
+<p class="line">
+- the rotation in the x-w plane cannot be done in real 3D. it looks like the cube is turning inside out, the inner cube grows and passes through the outer one. if you also add a 3D rotation (for example in the x-z plane, but it must keep w) it looks more familiar
+</p>
+
+<p class="line">
+- it is a wireframe, so we only see edges. there are no faces, so there is nothing to hide or sort
+</p>
+<p> </p>
+<p class="line">
+Code:
+</p>
+<pre><code>
+var HEIGHT = 400;
+var WIDTH = 400;
+const FPS = 60;
+var dz = 1;
+var dw = 1.5;
+
+function setup() {
+  createCanvas(WIDTH, HEIGHT);
+}
+
+function calc({x, y}) {
+  return {
+    x: (x + 1) / 2 * WIDTH,
+    y: (1 - y) / 2 * HEIGHT
+  }
+}
+
+function p3d({x, y, z}) {
+  return {
+    x: x/z,
+    y: y/z
+  }
+}
+
+function p4d({x, y, z, w}) {
+  return {
+    x: x/w,
+    y: y/w,
+    z: z/w
+  }
+}
+
+function rotatexz({x, y, z}, angle) {
+  var cosan = Math.cos(angle);
+  var sinan = Math.sin(angle);
+  return {
+    x: x * cosan - z * sinan,
+    y,
+    z: x * sinan + z * cosan
+  }
+}
+
+function rotatexw({x, y, z, w}, angle) {
+  var cosan = Math.cos(angle);
+  var sinan = Math.sin(angle);
+  return {
+    x: x * cosan - w * sinan,
+    y,
+    z,
+    w: x * sinan + w * cosan
+  }
+}
+
+function transz({x, y, z}, dz) {
+  return {
+    x,
+    y,
+    z: z + dz
+  };
+}
+
+function transw({x, y, z, w}, dw) {
+  return { 
+    x, 
+    y, 
+    z, 
+    w: w + dw 
+  };
+}
+
+var vertexes = [
+  {x:  0.25, y:  0.25, z:  0.25, w:  0.25},
+  {x: -0.25, y:  0.25, z:  0.25, w:  0.25},
+  {x: -0.25, y: -0.25, z:  0.25, w:  0.25},
+  {x:  0.25, y: -0.25, z:  0.25, w:  0.25},
+
+  {x:  0.25, y:  0.25, z: -0.25, w:  0.25},
+  {x: -0.25, y:  0.25, z: -0.25, w:  0.25},
+  {x: -0.25, y: -0.25, z: -0.25, w:  0.25},
+  {x:  0.25, y: -0.25, z: -0.25, w:  0.25},
+  
+  {x:  0.25, y:  0.25, z:  0.25, w: -0.25},
+  {x: -0.25, y:  0.25, z:  0.25, w: -0.25},
+  {x: -0.25, y: -0.25, z:  0.25, w: -0.25},
+  {x:  0.25, y: -0.25, z:  0.25, w: -0.25},
+
+  {x:  0.25, y:  0.25, z: -0.25, w: -0.25},
+  {x: -0.25, y:  0.25, z: -0.25, w: -0.25},
+  {x: -0.25, y: -0.25, z: -0.25, w: -0.25},
+  {x:  0.25, y: -0.25, z: -0.25, w: -0.25}
+];
+
+var faces = [
+
+  [0,1], [1,2], [2,3], [3,0],
+  [4,5], [5,6], [6,7], [7,4],
+  [0,4], [1,5], [2,6], [3,7],
+
+  [8,9], [9,10], [10,11], [11,8],
+  [12,13], [13,14], [14,15], [15,12],
+  [8,12], [9,13], [10,14], [11,15],
+
+  [0,8], [1,9], [2,10], [3,11],
+  [4,12], [5,13], [6,14], [7,15]
+];
+
+function pointxy({x, y}) {
+  point(x, y)
+}
+
+function linexy(a, b) {
+  line(a.x, a.y, b.x, b.y);
+}
+
+var angle = 0
+
+function draw() {
+  const dt = 1/FPS;
+  angle += Math.PI*dt;
+  background(220);
+  strokeWeight(2);
+  stroke('blue');
+  for (const vx of vertexes) {
+    pointxy(calc(p3d(transz(p4d(transw(rotatexw(vx, angle), dw)), dz))))
+  }
+  for (const f of faces) {
+    for (let i = 0; i < f.length; i++) {
+      const a = vertexes[f[i]];
+      const b = vertexes[f[(i + 1)%f.length]];
+      linexy(
+         calc(p3d(transz(p4d(transw(rotatexw(a, angle), dw)), dz))),
+         calc(p3d(transz(p4d(transw(rotatexw(b, angle), dw)), dz)))
+      )
+    }
+  }
+}
+</code></pre>
+
+<p class="line">
+  Working example:
+</p>
+<div id="projection4d-canvas">
+  <noscript>
+    <p>This animation requires JavaScript. It is disabled in your browser, so the live demo can't be shown.</p>
+  </noscript>
+</div>
+ <style>
+#projection4d-canvas {
+    display: flex;
+    justify-content: left;
+    margin: 30px auto;
+}
+
+#projection4d-canvas canvas {
+    border: 1px solid #333;
+    border-radius: 8px;
+}
+</style>
+<script>
+  function loadScript(src, cb) {
+    var s = document.createElement("script");
+    s.src = src;
+    s.onload = cb;
+    document.body.appendChild(s);
+  }
+  loadScript("./assets/projects-js/4d-projection.js", function () {
+    loadScript("https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.11.3/p5.min.js");
+  });
+</script>
