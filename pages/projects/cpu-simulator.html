@@ -1,0 +1,359 @@
+<p class="line neon">
+Working example:
+</p>
+<p class="line">
+Click the 0 / 1 buttons above and below the CPU to set the bits of the address bus (top) and the data bus (bottom). The rightmost button is bit 0. Then press CLK to run one clock cycle.
+</p>
+<div id="cpu-simulator-canvas" style="position:relative; width:600px; height:600px;">
+    
+</div>
+<p> </p>
+<p class="line">
+how it works:
+</p>
+<p class="line">
+every CLK press goes through the same steps: read DBus + ABus -> decode -> execute -> update X / Y / memory
+</p>
+<p class="line">
+1) buses. each bus is 8 buttons. a button toggles one bit between 0 and 1, and the 8 bits are combined into one number. DB0 / AB0 is the rightmost button:
+</p>
+<p class="line">
+value = value | (bit &lt;&lt; i)
+</p>
+<p class="line">
+2) clock. nothing runs by itself. when you press CLK, the CPU reads the data bus and the address bus once and then executes one step.
+</p>
+<p class="line">
+3) decode. the number on the data bus is compared with the instruction table. if it matches none of them, the command is INVALID and nothing changes:
+</p>
+<p class="line">
+10000001 ADD<br>01000010 SUB<br>00100100 MUL<br>00011000 DIV<br>11111111 LDX<br>11111110 LDY<br>11111101 STX<br>11111100 STY
+</p>
+<p class="line">
+4) math. ADD, SUB, MUL and DIV work on the two registers X and Y and the result is stored in X. every result is cut to 8 bits with &amp; 0xFF. DIV by zero gives 0:
+</p>
+<p class="line">
+X = (X + Y) &amp; 0xFF
+</p>
+<p class="line">
+5) memory. there are 20 bytes of RAM (0x00 - 0x13). the address bus selects the cell. STX / STY write the register into memory[address]. LDX / LDY have two modes:
+</p>
+<p class="line">
+ABus &lt; 20: X (or Y) = memory[address]. one CLK is enough.
+</p>
+<p class="line">
+ABus &gt;= 20: manual input. 1st CLK sends LDX / LDY and the CPU waits (pendingLoad). 2nd CLK takes whatever is on the data bus and puts it into X (or Y).
+</p>
+<p class="line">
+6) ascii display. the last 10 bytes of memory (0x0A - 0x13) are shown as characters. values from 32 to 126 are printable, everything else is shown as a dot.
+</p>
+<p class="line">
+example: write the letter A (65 = 01000001) to address 0x0A
+</p>
+<p class="line">
+1. ABus = 00010100 (20), DBus = 11111111 (LDX), CLK. the CPU waits for data.<br>2. DBus = 01000001 (65), CLK. now X = 0x41.<br>3. ABus = 00001010 (10), DBus = 11111101 (STX), CLK. memory[0x0A] = 0x41.<br>4. look at the ascii display: 0x0A shows A.
+</p>
+<p> </p>
+<p class="line">
+references:
+</p>
+<p class="line">
+- <a href="https://en.wikipedia.org/wiki/Central_processing_unit" style="color: white;">Central processing unit - Wikipedia</a>
+</p>
+<p class="line">
+- <a href="https://en.wikipedia.org/wiki/Bus_(computing)" style="color: white;">Bus (computing) - Wikipedia</a>
+</p>
+<p class="line">
+- <a href="https://en.wikipedia.org/wiki/ASCII" style="color: white;">ASCII - Wikipedia</a>
+</p>
+<p class="line">
+- <a href="https://en.wikipedia.org/wiki/MOS_Technology_6502" style="color: white;">6502 CPU - Wikipedia</a>
+</p>
+
+<p> </p>
+<p class="line">
+Code:
+</p>
+<pre><code>
+const WIDTH = 600;
+const HEIGHT = 600;
+const CPW = WIDTH / 2;
+const CPH = HEIGHT / 2;
+
+let pins = [];
+let pinStates = {};
+let instruction = 0;
+let X = 0;
+let Y = 0;
+
+let pendingLoad = null;
+let memory = new Array(20).fill(0);
+
+
+function setup() {
+    var canvas = createCanvas(WIDTH, HEIGHT);
+    rectMode(CENTER);
+    textAlign(CENTER, CENTER);
+
+    let canvasX = canvas.position().x;
+    let canvasY = canvas.position().y;
+
+    // DBus buttons
+    for (let i = 0; i < 8; i++) {
+        let x = canvasX + CPW + 60 - i * 20;
+        let y = canvasY + CPH + 100;
+
+        let btn = createButton("0");
+        btn.position(x, y);
+        btn.size(20, 20);
+
+        btn.mousePressed(() => togglePin("DB" + i, btn));
+        pinStates["DB" + i] = 0;
+    }
+
+    // ABus buttons
+    for (let i = 0; i < 8; i++) {
+        let x = canvasX + CPW + 60 - i * 20;
+        let y = canvasY + CPH - 100;
+
+        let btn = createButton("0");
+        btn.position(x, y);
+        btn.size(20, 20);
+
+        btn.mousePressed(() => togglePin("AB" + i, btn));
+
+        pinStates["AB" + i] = 0;
+    }
+
+    let clockBtn = createButton("CLK");
+    clockBtn.position(canvasX + CPW - 200, canvasY + CPH - 12.5);
+    clockBtn.size(60, 25);
+
+    clockBtn.mousePressed(() => clock_p());
+}
+
+
+function togglePin(bit, btn) {
+    pinStates[bit] = pinStates[bit] === 0 ? 1 : 0;
+
+    btn.html(pinStates[bit]);
+
+    console.log(bit + " = " + pinStates[bit]);
+}
+
+function decode(cmd) {
+    switch (cmd) {
+        case 0x81: return "ADD";
+        case 0x42: return "SUB";
+        case 0x24: return "MUL";
+        case 0x18: return "DIV";
+
+        case 0xFF: return "LDX";
+        case 0xFE: return "LDY";
+        case 0xFD: return "STX";
+        case 0xFC: return "STY";
+
+        default: return "INVALID";
+    }
+}
+
+function readBus() {
+    let value = 0;
+
+    for (let i = 0; i < 8; i++) {
+        value |= pinStates["DB" + i] << i;
+    }
+
+    return value;
+}
+
+function readAddressBus() {
+    let value = 0;
+
+    for (let i = 0; i < 8; i++) {
+        value |= pinStates["AB" + i] << i;
+    }
+
+    return value;
+}
+
+function clock_p() {
+
+    let data = readBus();
+    let address = readAddressBus();
+
+    if (pendingLoad !== null) {
+
+        if (pendingLoad === "X") X = data;
+        if (pendingLoad === "Y") Y = data;
+
+        console.log("LOADED:", pendingLoad, data);
+
+        pendingLoad = null;
+        return;
+    }
+
+    let command = decode(data);
+
+    switch (command) {
+
+        case "ADD":
+            X = (X + Y) & 0xFF;
+            break;
+
+        case "SUB":
+            X = (X - Y) & 0xFF;
+            break;
+
+        case "MUL":
+            X = (X * Y) & 0xFF;
+            break;
+
+        case "DIV":
+            X = Y !== 0 ? Math.floor(X / Y) & 0xFF : 0;
+            break;
+
+        case "LDX":
+        case "LDY":
+
+            if (address < 20) {
+                if (command === "LDX") X = memory[address];
+                else Y = memory[address];
+            }
+            else {
+                pendingLoad = command === "LDX" ? "X" : "Y";
+                console.log("WAITING FOR DATA:", pendingLoad);
+            }
+
+            break;
+        case "STX":
+            if (address < 20) memory[address] = X;
+            break;
+
+        case "STY":
+            if (address < 20) memory[address] = Y;
+            break;
+
+        default:
+            console.log("INVALID COMMAND:", data);
+            return;
+    }
+
+    console.log("COMMAND:", command);
+    console.log("X:", X);
+    console.log("Y:", Y);
+}
+function draw() {
+    strokeWeight(1);
+    background(255);
+
+    rect(CPW, CPH, 200, 100);
+    text("CPU 8-BIT", CPW, CPH);
+
+    strokeWeight(2);
+
+    // DBus PINS
+    for (let i = 0; i < 8; i++) {
+        line(CPW + 70 - i * 20, CPH + 50,
+            CPW + 70 - i * 20, CPH + 100);
+    }
+
+    // ABus PINS
+    for (let i = 0; i < 8; i++) {
+        line(CPW + 70 - i * 20, CPH - 50,
+            CPW + 70 - i * 20, CPH - 100);
+    }
+
+    line(CPW - 100, CPH, CPW - 150, CPH);
+
+    textAlign(CENTER, CENTER);
+    textSize(14);
+
+    text("X: 0x" + X.toString(16).toUpperCase().padStart(2, "0"),
+        CPW, CPH - 165);
+
+    text("Y: 0x" + Y.toString(16).toUpperCase().padStart(2, "0"),
+        CPW, CPH - 145);
+
+    textAlign(LEFT, CENTER);
+    textSize(12);
+
+    text("MEMORY (20 BYTE)", 20, 20);
+
+    for (let i = 0; i < 20; i++) {
+        text(
+            "0x" + i.toString(16).toUpperCase().padStart(2, "0")
+            + " : 0x"
+            + memory[i].toString(16).toUpperCase().padStart(2, "0"),
+            20,
+            40 + i * 18
+        );
+    }
+
+    textAlign(LEFT, CENTER);
+    textSize(12);
+
+    text("INSTRUCTIONS", 440, 30);
+
+    let instructions = [
+        "10000001 ADD",
+        "01000010 SUB",
+        "00100100 MUL",
+        "00011000 DIV",
+        "11111111 LDX",
+        "11111110 LDY",
+        "11111101 STX",
+        "11111100 STY"
+    ];
+
+    for (let i = 0; i < instructions.length; i++) {
+        text(instructions[i], 440, 55 + i * 17);
+    }
+
+    textSize(10);
+    text("NOTES", 430, 210);
+    text("1. Math operations use X and Y.", 430, 230);
+    text("2. LDX / LDY:", 430, 248);
+    text("   ABus < 20: Load from RAM.", 430, 263);
+    text("   ABus >= 20: Manual input.", 430, 278);
+    text("   1st CLK: Send LDX / LDY.", 430, 293);
+    text("   2nd CLK: Set DBus data and CLK.", 430, 308);
+
+    textAlign(CENTER, CENTER);
+
+    textAlign(LEFT, CENTER);
+    textSize(12);
+
+    text("ASCII DISPLAY (LAST 10 BYTES)", 20, 400);
+
+    for (let i = 10; i < 20; i++) {
+
+        let value = memory[i];
+
+        let char = (value >= 32 && value <= 126)
+            ? String.fromCharCode(value)
+            : ".";
+
+        text(
+            "0x" + i.toString(16).toUpperCase().padStart(2, "0")
+            + "  " + char,
+            20,
+            425 + (i - 10) * 16
+        );
+    }
+
+    textAlign(CENTER, CENTER);
+}</code></pre>
+
+<script>
+function loadScript(src, cb) {
+    var s = document.createElement("script");
+    s.src = src;
+    s.onload = cb;
+    document.body.appendChild(s);
+}
+
+loadScript("./assets/projects-js/cpu-simulator.js", function () {
+    loadScript("https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.11.3/p5.min.js");
+});
+</script>
