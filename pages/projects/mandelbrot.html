@@ -1,0 +1,151 @@
+<img src="./assets/projects-imgs/mandelbrot.png" alt="mandelbrot zoom example image">
+
+<p class="line">
+  The working (live) version of this example is at the bottom of the page.
+</p>
+<p> </p>
+<p class="line">
+how it works:
+</p>
+
+<p class="line">
+every frame goes through the same steps: for every pixel (w, h) -> c -> z loop -> color -> zoom
+</p>
+
+<p class="line">
+1) c. every pixel of the 400x400 canvas is one complex number c = a + bi. the screen is 3 units wide divided by zoom, centered at (centerX, centerY):
+</p>
+<p class="line">
+a = centerX - 3 / (2 * zoom) + w / WIDTH * (3 / zoom)
+</p>
+<p class="line">
+b = centerY - 3 / (2 * zoom) + h / HEIGHT * (3 / zoom)
+</p>
+
+<p class="line">
+2) z. start with z = 0 and repeat the same formula. c never changes, z changes every step:
+</p>
+<p class="line">
+z = z² + c
+</p>
+<p class="line">
+with z = x + yi, the complex square is split into a real and an imaginary part:
+</p>
+<p class="line">
+x_new = x² - y² + a
+</p>
+<p class="line">
+y_new = 2 * x * y + b
+</p>
+
+<p class="line">
+3) mandelbrot. if |z| gets bigger than 2, z escapes to infinity, so c is not in the set. to avoid sqrt, the code compares the squared length:
+</p>
+<p class="line">
+x² + y² <= 4
+</p>
+<p class="line">
+the loop stops when z escapes or after 1500 steps. if it never escapes, c is in the Mandelbrot set. the number of steps (iteration) is used for the color:
+</p>
+<p class="line">
+color = iteration % 255
+</p>
+
+<p class="line">
+4) zoom. after every frame the zoom is multiplied by 1.01, so the visible width 3 / zoom gets 1% smaller each frame:
+</p>
+<p class="line">
+zoom = zoom * 1.01
+</p>
+<p> </p>
+<p class="line">
+references:
+</p>
+
+<p class="line">
+- <a href="https://en.wikipedia.org/wiki/Mandelbrot_set" style="color: white;">Mandelbrot set - Wikipedia</a>
+</p>
+<p class="line">
+- <a href="https://en.wikipedia.org/wiki/Complex_number" style="color: white;">Complex number - Wikipedia</a>
+</p>
+<p class="line">
+- <a href="https://en.wikipedia.org/wiki/Plotting_algorithms_for_the_Mandelbrot_set" style="color: white;">Plotting algorithms for the Mandelbrot set - Wikipedia</a>
+</p>
+<p> </p>
+<p class="line">
+Code:
+</p>
+<pre><code>
+const WIDTH = 400;
+const HEIGHT = 400;
+var zoom = 1;
+var centerX = 0;
+var centerY = 0;
+
+function setup() {
+    createCanvas(WIDTH, HEIGHT);
+}
+
+var iteration = 0;
+
+function draw() {
+    background(220);
+    for (var h = 0; h < HEIGHT; h++) {
+        for (var w = 0; w < WIDTH; w++) {
+            var a = centerX - (3/(2*zoom)) + w / WIDTH * (3 / zoom);
+            var b = centerY - (3/(2*zoom)) + h / HEIGHT * (3 / zoom);
+            iteration = 0;
+            const max_iteration = 1500;
+            var x = 0;
+            var y = 0;
+            while (x * x + y * y <= (2 * 2) && iteration < max_iteration) {
+                var tempx = x * x - y * y + a;
+                y = 2 * x * y + b;
+                x = tempx;
+                iteration++;
+            }
+            stroke(iteration % 255);
+            point(w, h);
+        }
+    }
+    zoom *= 1.01;
+}
+</code></pre>
+
+<p class="line neon">Working example:</p>
+
+<p class="line">
+  This animation uses CPU processing and may cause your browser to slow down or freeze.
+</p>
+
+<p class="line">
+  Click the button below to start the animation.
+</p>
+
+<button class="button3d" onclick="startMandelbrot()">
+  START WORKING ONE
+</button>
+
+<div id="mandelbrot-canvas"></div>
+
+<script>
+function startMandelbrot() {
+    loop();
+
+    document.querySelector(".button3d").textContent = "RUNNING...";
+    document.querySelector(".button3d").disabled = true;
+}
+</script>
+
+<script>
+function loadScript(src, cb) {
+    var s = document.createElement("script");
+    s.src = src;
+    s.onload = cb;
+    document.body.appendChild(s);
+}
+
+loadScript("./assets/projects-js/mandelbrot.js", function () {
+    loadScript("https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.11.3/p5.min.js");
+});
+</script>
