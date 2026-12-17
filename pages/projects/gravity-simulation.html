@@ -1,0 +1,248 @@
+<img src="./assets/projects-imgs/gravity-simulation.png" alt="gravity simulation example image">
+
+<p class="line">
+  The working (live) version of this example is at the bottom of the page.
+</p>
+<p> </p>
+<p class="line">
+what it is:
+</p>
+
+<p class="line">
+a 2D gravity simulation with one star and two planets. there is no physics library, only p5.js to draw points. every pair of objects pulls each other with Newton's law of gravity, the pull changes the velocities, and the velocities move the points
+</p>
+<p> </p>
+<p class="line">
+how it works:
+</p>
+
+<p class="line">
+every frame goes through the same steps: applyGravity (3 pairs) -> velocity -> position -> draw
+</p>
+
+<p class="line">
+1) distance. for two objects a and b, the same formula as the distance between 2 points:
+</p>
+<p class="line">
+dx = a.x - b.x
+</p>
+<p class="line">
+dy = a.y - b.y
+</p>
+<p class="line">
+d² = dx² + dy²
+</p>
+<p class="line">
+d = sqrt(d²)
+</p>
+
+<p class="line">
+2) force. Newton's law of universal gravitation. G = 0.01 is the constant of this simulation:
+</p>
+<p class="line">
+F = G * m1 * m2 / d²
+</p>
+
+<p class="line">
+3) direction. a unit vector from b to a, then the force is split into x and y:
+</p>
+<p class="line">
+ux = dx / d
+</p>
+<p class="line">
+uy = dy / d
+</p>
+<p class="line">
+fx = F * ux
+</p>
+<p class="line">
+fy = F * uy
+</p>
+
+<p class="line">
+4) velocity. a = F / m. a is pulled toward b so it subtracts, b is pulled toward a so it adds. both get the same F, so the lighter one changes more:
+</p>
+<p class="line">
+a.vx = a.vx - fx / a.mass
+</p>
+<p class="line">
+a.vy = a.vy - fy / a.mass
+</p>
+<p class="line">
+b.vx = b.vx + fx / b.mass
+</p>
+<p class="line">
+b.vy = b.vy + fy / b.mass
+</p>
+
+<p class="line">
+5) position. one frame is one time step (dt = 1):
+</p>
+<p class="line">
+x = x + vx
+</p>
+<p class="line">
+y = y + vy
+</p>
+
+<p class="line">
+6) start velocity. the speed of a circular orbit around a mass M at distance r:
+</p>
+<p class="line">
+v = sqrt(G * M / r)
+</p>
+<p> </p>
+<p class="line">
+technical notes:
+</p>
+
+<p class="line">
+- the start velocity is not a real circular orbit. it uses M = 10000 and r = 100, but the star is 50000 and the planets are about 141 and 180 away. the direction (0, -1) is also not perpendicular to the line to the star. in a test run the first planet falls in, passes at about r = 7 and gets thrown out of the canvas. the circular speed for the first planet would be sqrt(0.01 * 50000 / 141.4) = about 1.88
+</p>
+
+<p class="line">
+- the force is 1 / d², so when two objects get very close the force explodes and a fixed time step cannot follow it. this is what throws the planet away
+</p>
+
+<p class="line">
+- if sdst is 0 the force divides by zero, so applyGravity returns early
+</p>
+
+<p class="line">
+- the velocity is updated before the position (semi-implicit Euler). it keeps orbits more stable than the other order
+</p>
+
+<p class="line">
+- the acceleration of a is G * m_b / d², so its own mass cancels. mass only decides how much an object pulls the others
+</p>
+
+<p class="line">
+- there is no dt, so the speed depends on the frame rate
+</p>
+<p> </p>
+<p class="line">
+references:
+</p>
+
+<p class="line">
+- <a href="https://en.wikipedia.org/wiki/Circular_orbit">Circular orbit - Wikipedia</a>
+</p>
+<p class="line">
+- <a href="https://en.wikipedia.org/wiki/Newton%27s_law_of_universal_gravitation">Newton's law of universal gravitation - Wikipedia</a>
+</p>
+<p class="line">
+- <a href="https://www.mathsisfun.com/algebra/distance-2-points.html">Distance Between 2 Points - Math is Fun</a>
+</p>
+<p> </p>
+<p class="line">
+Code:
+</p>
+<pre><code>
+var G = 0.01
+function setup() {
+  createCanvas(400, 400);
+}
+
+var planet = {
+  x: 300,
+  y: 100,
+  mass: 10,
+  vx: 0,
+  vy: -Math.sqrt(G * 10000 / 100)
+};
+
+var planet2 = {
+  x: 50,
+  y: 100,
+  mass: 160,
+  vx: 0,
+  vy: -Math.sqrt(G * 10000 / 100)
+};
+
+var star = {
+  x: 200,
+  y: 200,
+  mass: 50000,
+  vx: 0,
+  vy: 0
+};
+
+function applyGravity(obja, objb) {
+    var dx = obja.x - objb.x;
+    var dy = obja.y - objb.y;
+
+    var sdst = dx * dx + dy * dy
+    if (sdst === 0) return;
+    var dst = Math.sqrt(sdst);
+
+    var force = (obja.mass * objb.mass) / sdst * G;
+
+    var ux = dx / dst;
+    var uy = dy / dst;
+
+    var fx = force * ux;
+    var fy = force * uy;
+
+    obja.vx -= fx / obja.mass;
+    obja.vy -= fy / obja.mass;
+
+    objb.vx += fx / objb.mass;
+    objb.vy += fy / objb.mass;
+}
+
+function pointxy(obj) {
+  strokeWeight(8)
+  point(obj.x, obj.y);
+}
+
+function draw() {
+  background(220);
+  pointxy(planet);
+  pointxy(planet2);
+  pointxy(star);
+  applyGravity(planet, star);
+  applyGravity(planet, planet2);
+  applyGravity(planet2, star);
+
+  planet.x += planet.vx;
+  planet.y += planet.vy;
+
+  planet2.x += planet2.vx;
+  planet2.y += planet2.vy;
+
+  star.x += star.vx;
+  star.y += star.vy;
+}
+</code></pre>
+
+<p class="line">
+  Working example:
+</p>
+<div id="gravity-simulation-canvas">
+  <noscript>
+    <p>This animation requires JavaScript. It is disabled in your browser, so the live demo can't be shown.</p>
+  </noscript>
+</div>
+ <style>
+#gravity-canvas {
+    display: flex;
+    justify-content: left;
+    margin: 30px auto;
+}
+
+#gravity-canvas canvas {
+    border: 1px solid #333;
+    border-radius: 8px;
+}
+</style>
+<script>
+  function loadScript(src, cb) {
+    var s = document.createElement("script");
+    s.src = src;
+    s.onload = cb;
+    document.body.appendChild(s);
+  }
+  loadScript("./assets/projects-js/gravity-simulation.js", function () {
+    loadScript("https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.11.3/p5.min.js");
+  });
+</script>
